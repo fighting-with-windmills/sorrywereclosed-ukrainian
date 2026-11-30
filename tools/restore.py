@@ -11,7 +11,6 @@ to the DLL by the AssemblyPatcher (`Assembly-CSharp.dll.uk_backup`).
 from __future__ import annotations
 
 import argparse
-import subprocess
 import sys
 from pathlib import Path
 
@@ -37,10 +36,10 @@ def restore_bundles(bundle_dir: Path, backup_dir: Path) -> int:
 
 def restore_assembly(project: Path) -> int:
     print("Restoring Assembly-CSharp.dll ...")
-    result = subprocess.run(
-        ["dotnet", "run", "--project", str(project), "-c", "Release",
-         "--", "--restore"],
-        cwd=str(swc.GAME_ROOT),
+    result = swc.run_patcher(
+        ["--restore", "--managed-dir", str(swc.MANAGED_DIR)],
+        project=project,
+        cwd=swc.GAME_ROOT,
     )
     return result.returncode
 

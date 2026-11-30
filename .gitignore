@@ -10,6 +10,8 @@
 !/run.cmd
 !/tools/
 !/translations/
+!/installer/
+!/build/
 !/screenshots/
 
 # Local backups and build output
@@ -20,6 +22,8 @@ tools/AssemblyPatcher/bin/
 tools/AssemblyPatcher/obj/
 __pycache__/
 *.py[cod]
+build/.cache/
+dist/
 
 # OS / editor
 .DS_Store

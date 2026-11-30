@@ -21,6 +21,7 @@ import hashlib
 import json
 import os
 import shutil
+import subprocess
 import sys
 from pathlib import Path
 from typing import Any, Iterable
@@ -65,7 +66,11 @@ BUNDLE_DIR = DATA_DIR / "StreamingAssets" / "aa" / "StandaloneWindows64"
 MANAGED_DIR = DATA_DIR / "Managed"
 DEFAULT_BACKUP_DIR = GAME_ROOT / BACKUP_DIRNAME
 
-TRANSLATIONS_DIR = GAME_ROOT / "translations"
+# The standalone installer keeps the JSON next to itself, not inside the game
+# folder, and points here with SWC_TRANSLATIONS.
+TRANSLATIONS_DIR = Path(
+    os.environ.get("SWC_TRANSLATIONS") or (GAME_ROOT / "translations")
+)
 
 
 # --------------------------------------------------------------------------
@@ -78,6 +83,43 @@ def say(message: str = "") -> None:
 
 def warn(message: str) -> None:
     print(f"  ! {message}", flush=True)
+
+
+# --------------------------------------------------------------------------
+# AssemblyPatcher launcher
+# --------------------------------------------------------------------------
+
+def patcher_command(project: Path | None = None) -> list[str]:
+    """Command prefix that runs tools/AssemblyPatcher.
+
+    The standalone installer ships a self-contained `AssemblyPatcher.exe`; a
+    source checkout runs the project through `dotnet run` instead.
+    """
+    env = os.environ.get("SWC_PATCHER")
+    candidates = []
+    if env:
+        candidates.append(Path(env))
+    candidates += [
+        TOOLS_DIR / "AssemblyPatcher.exe",
+        TOOLS_DIR.parent / "AssemblyPatcher.exe",
+    ]
+    for candidate in candidates:
+        if candidate.is_file():
+            return [str(candidate)]
+    project = project or TOOLS_DIR / "AssemblyPatcher"
+    return ["dotnet", "run", "--project", str(project), "-c", "Release", "--"]
+
+
+def run_patcher(args, *, project: Path | None = None, cwd: Path | None = None,
+                capture_output: bool = False, timeout: int | None = None):
+    """Run AssemblyPatcher with the given arguments and return the result."""
+    return subprocess.run(
+        patcher_command(project) + list(args),
+        cwd=str(cwd) if cwd else None,
+        capture_output=capture_output,
+        text=capture_output,
+        timeout=timeout,
+    )
 
 
 # --------------------------------------------------------------------------

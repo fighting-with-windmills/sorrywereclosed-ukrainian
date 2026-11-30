@@ -36,6 +36,20 @@ and are not vendored in this repository.
 * [fontTools](https://github.com/fonttools/fonttools) — MIT
 * [Mono.Cecil](https://github.com/jbevain/cecil) — MIT
 
+## Bundled runtime (installer release)
+
+The optional `SWC-Ukrainian-Installer.zip` release bundles a stand-alone
+runtime so players do not have to install anything:
+
+* CPython (python-embed) — Python Software Foundation License;
+* the UnityPy / fontTools wheels listed above plus their transitive
+  dependencies (MIT, BSD or Apache-2.0);
+* a self-contained `AssemblyPatcher.exe` built from this repository's own
+  code (MIT).
+
+The archive contains **no game files**. It patches the player's own copy of
+the game in place, exactly like `run.cmd apply` does.
+
 ## Trademarks
 
 *Sorry We're Closed*, its logo and the names of its characters are trademarks
@@ -49,3 +63,7 @@ distributed with this repository. Building them locally for personal use is
 what `run.cmd apply` does. Publishing ready-made patched binaries requires
 permission from the rights holder; see the installation section of the
 top-level `README.md` for the current status.
+
+The installer (`install.cmd` in the release archive) is a different case: it
+contains no game data and modifies the user's own installation in place, so it
+does not need that permission.

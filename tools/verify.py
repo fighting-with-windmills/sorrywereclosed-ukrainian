@@ -10,7 +10,6 @@ The script only reads files.  Exit code 0 means every structural check passed.
 from __future__ import annotations
 
 import argparse
-import subprocess
 import sys
 from pathlib import Path
 
@@ -202,8 +201,8 @@ def check_font_coverage(bundle_dir: Path) -> bool:
             swc.warn("LiberationSans is missing Ukrainian letters")
 
     if not ok:
-        swc.warn("If the game shows boxes for і/ї/є/ґ, run: "
-                 "python tools\\apply.py --fonts --apply")
+        swc.warn("If the game shows boxes for і/ї/є/ґ, re-run apply with --fonts "
+                 "(run.cmd apply, or install.cmd)")
     print()
     return ok
 
@@ -331,10 +330,8 @@ def main(argv: list[str] | None = None) -> int:
     if args.check_assembly:
         print("Assembly")
         try:
-            result = subprocess.run(
-                ["dotnet", "run", "--project", str(args.project), "--", "--check"],
-                capture_output=True, text=True, timeout=300,
-            )
+            result = swc.run_patcher(["--check"], project=args.project,
+                                     capture_output=True, timeout=300)
             print(result.stdout.rstrip())
             if result.returncode != 0:
                 assembly_ok = False

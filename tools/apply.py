@@ -417,9 +417,8 @@ def main(argv: list[str] | None = None) -> int:
         print()
         print("Done.  Bundles were backed up to:")
         print(f"  {backup_dir}")
-        print("Next: patch the assembly, then verify:")
-        print("  dotnet run --project tools\\AssemblyPatcher -c Release -- --in-place")
-        print("  python tools\\verify.py")
+        print("Next: patch the assembly, then verify")
+        print("(run.cmd apply / install.cmd do both steps for you).")
     return 0
 
 
