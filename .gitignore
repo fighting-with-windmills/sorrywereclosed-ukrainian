@@ -13,6 +13,7 @@
 !/installer/
 !/build/
 !/screenshots/
+!/.github/
 
 # Local backups and build output
 _uk_backup/

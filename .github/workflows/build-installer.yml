@@ -1,0 +1,139 @@
+name: Build installer
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [main, master]
+    tags: ["v*"]
+  pull_request:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: installer-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build:
+    runs-on: windows-latest
+    timeout-minutes: 30
+    permissions:
+      contents: write        # only used by the release step on tags
+    env:
+      PYTHONIOENCODING: utf-8
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+
+      - name: Set up Python
+        uses: actions/setup-python@v7
+        with:
+          python-version: "3.12"
+
+      - name: Set up .NET
+        uses: actions/setup-dotnet@v6
+        with:
+          dotnet-version: "8.0.x"
+
+      - name: Cache downloaded runtimes
+        uses: actions/cache@v6
+        with:
+          path: |
+            build/.cache/python-*-embed-amd64.zip
+            build/.cache/wheels-*
+          key: installer-cache-${{ runner.os }}-${{ hashFiles('build/build-installer.ps1') }}
+          restore-keys: |
+            installer-cache-${{ runner.os }}-
+
+      - name: Compile the Python tools
+        shell: pwsh
+        run: |
+          $files = @(Get-ChildItem tools\*.py, installer\*.py | ForEach-Object { $_.FullName })
+          python -m py_compile @files
+          if ($LASTEXITCODE -ne 0) { throw "py_compile failed" }
+
+      - name: Validate the translation files
+        shell: pwsh
+        run: |
+          $files = @("ui_text.json", "dialogue.json", "assets.json") |
+            ForEach-Object { Get-Item (Join-Path "translations\uk" $_) }
+          foreach ($file in $files) {
+            Get-Content $file.FullName -Raw | ConvertFrom-Json | Out-Null
+          }
+          # The English source strings belong to the publisher and must not ship.
+          $leaks = $files | Select-String -Pattern '"en"\s*:' -AllMatches
+          if ($leaks) {
+            throw "English source strings found in: $($leaks.Path -join ', ')"
+          }
+          Write-Host "JSON OK: $($files.Count) files, no English source strings"
+
+      - name: Build the installer archive
+        shell: pwsh
+        run: .\build\build-installer.ps1 -Clean
+
+      - name: Check the checksum file
+        shell: pwsh
+        run: |
+          $zip = "dist\SWC-Ukrainian-Installer.zip"
+          $expected = ((Get-Content dist\SHA256SUMS.txt) -split '\s+')[0].ToUpper()
+          $actual = (Get-FileHash $zip -Algorithm SHA256).Hash.ToUpper()
+          if ($expected -ne $actual) {
+            throw "SHA256SUMS.txt does not match the archive"
+          }
+          Write-Host "SHA256 $actual"
+
+      - name: Smoke test the packaged installer
+        shell: pwsh
+        run: |
+          $out = "dist\smoke"
+          Expand-Archive -Path dist\SWC-Ukrainian-Installer.zip -DestinationPath $out -Force
+
+          # The archive must not contain game data.
+          $game = @(Get-ChildItem $out -Recurse -Include *.bundle, Assembly-CSharp.dll, *.pdb)
+          if ($game.Count -gt 0) {
+            throw "Game binaries found in the archive: $($game.FullName -join ', ')"
+          }
+
+          & "$out\runtime\python.exe" -c "import apply, verify, restore, fonts; print('tools OK')"
+          if ($LASTEXITCODE -ne 0) { throw "bundled tools are not importable" }
+
+          & "$out\runtime\python.exe" "$out\installer\install.py" --help | Out-Null
+          if ($LASTEXITCODE -ne 0) { throw "install.py --help failed" }
+
+          # A missing game folder must fail fast with exit code 2.
+          & "$out\runtime\python.exe" "$out\installer\install.py" --game-dir "$env:TEMP\no-such-game" --yes
+          if ($LASTEXITCODE -ne 2) { throw "expected exit code 2, got $LASTEXITCODE" }
+
+      - name: Upload artifact
+        uses: actions/upload-artifact@v7
+        with:
+          name: SWC-Ukrainian-Installer
+          path: |
+            dist/SWC-Ukrainian-Installer.zip
+            dist/SHA256SUMS.txt
+          if-no-files-found: error
+          retention-days: 30
+
+      - name: Publish release
+        if: startsWith(github.ref, 'refs/tags/v')
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          $tag = $env:GITHUB_REF_NAME
+          $files = @(
+            "dist\SWC-Ukrainian-Installer.zip",
+            "dist\SHA256SUMS.txt"
+          )
+          gh release view $tag *> $null
+          if ($LASTEXITCODE -eq 0) {
+            Write-Host "Release $tag exists, replacing the assets"
+            gh release upload $tag @files --clobber
+          } else {
+            gh release create $tag @files `
+              --title "Українська локалізація $tag" `
+              --notes-file ".github\release-notes.md"
+          }
+          if ($LASTEXITCODE -ne 0) { throw "gh release failed" }

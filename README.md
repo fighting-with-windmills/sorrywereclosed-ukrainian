@@ -82,6 +82,11 @@ restore.cmd             :: повернути оригінальні файли 
 powershell -ExecutionPolicy Bypass -File build\build-installer.ps1
 ```
 
+Готові збірки робить GitHub Actions
+([`.github/workflows/build-installer.yml`](.github/workflows/build-installer.yml)):
+пуш тегу `v*` збирає архів і публікує його в [**Releases**](../../releases)
+разом із `SHA256SUMS.txt`.
+
 ### Варіант 2 — збірка з вихідників (`run.cmd`)
 
 Для тих, хто хоче застосувати переклад самостійно або повторити його після
