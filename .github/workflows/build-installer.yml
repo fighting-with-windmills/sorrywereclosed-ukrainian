@@ -87,6 +87,8 @@ jobs:
       - name: Smoke test the packaged installer
         shell: pwsh
         run: |
+          $ErrorActionPreference = "Stop"
+          $PSNativeCommandUseErrorActionPreference = $false
           $out = "dist\smoke"
           Expand-Archive -Path dist\SWC-Ukrainian-Installer.zip -DestinationPath $out -Force
 
@@ -104,7 +106,12 @@ jobs:
 
           # A missing game folder must fail fast with exit code 2.
           & "$out\runtime\python.exe" "$out\installer\install.py" --game-dir "$env:TEMP\no-such-game" --yes
-          if ($LASTEXITCODE -ne 2) { throw "expected exit code 2, got $LASTEXITCODE" }
+          $code = $LASTEXITCODE
+          if ($code -ne 2) { throw "expected exit code 2, got $code" }
+
+          # GitHub Actions ends every pwsh step with `exit $LASTEXITCODE`, so a
+          # deliberately non-zero exit code would fail the job.  Clear it.
+          $global:LASTEXITCODE = 0
 
       - name: Upload artifact
         uses: actions/upload-artifact@v7
@@ -122,13 +129,17 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
+          # Native stderr must never become a terminating error here.
+          $PSNativeCommandUseErrorActionPreference = $false
           $tag = $env:GITHUB_REF_NAME
           $files = @(
             "dist\SWC-Ukrainian-Installer.zip",
             "dist\SHA256SUMS.txt"
           )
-          gh release view $tag *> $null
-          if ($LASTEXITCODE -eq 0) {
+
+          gh release view $tag 2>$null | Out-Null
+          $exists = ($LASTEXITCODE -eq 0)
+          if ($exists) {
             Write-Host "Release $tag exists, replacing the assets"
             gh release upload $tag @files --clobber
           } else {
